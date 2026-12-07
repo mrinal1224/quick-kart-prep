@@ -28,12 +28,12 @@ export default function CategoryScreen() {
         return;
       }
       const [categoryResult, productResult] = await Promise.all([
-        supabase.from('categories').select('id,name,image').eq('id', id).maybeSingle(),
+        supabase.from('category').select('id,name,image').eq('id', id).maybeSingle(),
         supabase.from('products').select('id,name,image,category_id,quantity,price').eq('category_id', id),
       ]);
       if (!active) return;
-      const failure = categoryResult.error ?? productResult.error;
-      if (failure) setError(failure.message);
+      if (categoryResult.error) setError(`Category: ${categoryResult.error.message}`);
+      else if (productResult.error) setError(`Products: ${productResult.error.message}`);
       else {
         const row = categoryResult.data;
         setCategory(row ? { ...row, id: String(row.id) } : undefined);

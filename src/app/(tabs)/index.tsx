@@ -30,7 +30,7 @@ export default function HomeScreen() {
       return;
     }
     let active = true;
-    supabase.from('categories').select('id,name,image').then(({ data, error }) => {
+    supabase.from('category').select('id,name,image').then(({ data, error }) => {
       if (!active) return;
       if (error) setError(error.message);
       else setCategoryList((data ?? []).map(item => ({ ...item, id: String(item.id) })));
