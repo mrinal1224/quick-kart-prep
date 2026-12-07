@@ -203,6 +203,94 @@ const { cartItems, addToCart } = useCart();
 
 Call hooks at the top level of a React component or custom hook, not inside an event handler.
 
+## Complete file — `src/context/CartContext.tsx` (Steps 1–3)
+
+Use this consolidated reference after explaining the individual code blocks. This is the full file at the current checkpoint, before root layout integration.
+
+```tsx
+import {
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import type { CartItem } from '@/types/cart';
+import type { Product } from '@/types/product';
+
+// 1. Define the context type
+type CartContextType = {
+  cartItems: CartItem[];
+  addToCart: (product: Product) => void;
+};
+
+// 2. Create the context
+const CartContext = createContext<
+  CartContextType | undefined
+>(undefined);
+
+// 3. Create the provider
+export function CartProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  // 4. Add product to cart
+  const addToCart = (product: Product) => {
+    setCartItems((prev) => {
+      const existingItem = prev.find(
+        (item) => item.product.id === product.id
+      );
+
+      // If product already exists, increase count
+      if (existingItem) {
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, count: item.count + 1 }
+            : item
+        );
+      }
+
+      // Otherwise, add a new product
+      return [
+        ...prev,
+        {
+          product,
+          count: 1,
+        },
+      ];
+    });
+  };
+
+  // 5. Provide cart state and functions
+  return (
+    <CartContext.Provider
+      value={{
+        cartItems,
+        addToCart,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+// 6. Create a custom hook
+export function useCart() {
+  const context = useContext(CartContext);
+
+  if (!context) {
+    throw new Error(
+      'useCart must be used within a CartProvider'
+    );
+  }
+
+  return context;
+}
+```
+
 ## Checkpoint after Steps 1–3
 
 - Create the context file by combining the code blocks in order.
