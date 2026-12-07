@@ -4,7 +4,7 @@
 
 **Class aim:** Build a shopping cart that shares state across screens using React Context API. Products come from Supabase; cart state is initially in memory. Persistence, authentication and checkout are later milestones.
 
-**Living script:** Add each implementation step as it is covered. This revision covers Steps 1–4, including local implementation instructions for provider integration and ADD wiring.
+**Living script:** Add each implementation step as it is covered. This revision covers Steps 1–5, including provider integration, ADD wiring and quantity-management context actions.
 
 ## Starting checkpoint
 
@@ -584,3 +584,162 @@ ProductCard ADD → onAdd(product) → CategoryScreen handleAdd → addToCart(pr
 Expected simplified state after bananas twice and butter once: [{ product: bananaProduct, count: 2 }, { product: butterProduct, count: 1 }]. Actual products, IDs and prices come from Supabase. The ADD button label does not change yet. Do not write cart data into the database.
 
 **Next checkpoint:** Add decrement and quantity controls, then derive totals and build the cart screen. Runtime testing is to be performed locally.
+
+
+## Step 5 — Extend cart quantity management
+
+**Starting checkpoint:** Instructor confirmed Step 4 works locally: actual Supabase products enter the cart and state survives navigation. This step extends the context only; the quantity selector UI is the next checkpoint.
+
+### 5.1 Context contract
+
+Add two actions to CartContextType:
+
+```tsx
+decrementQuantity: (productId: string) => void;
+getProductCount: (productId: string) => number;
+```
+
+Reuse addToCart(product) for the plus button, because it already increments an existing product. There is no need for a duplicate increment action.
+
+### 5.2 Decrement and remove
+
+```tsx
+const decrementQuantity = (productId: string) => {
+  setCartItems((prev) =>
+    prev
+      .map((item) =>
+        item.product.id === productId
+          ? { ...item, count: item.count - 1 }
+          : item
+      )
+      .filter((item) => item.count > 0)
+  );
+};
+```
+
+Explain method chaining: map creates a new array with the selected count reduced by one; filter returns only positive-count items. Both operations are immutable. Example: Milk × 2, Butter × 1, Bread × 3 becomes Milk × 2, Butter × 0, Bread × 3 after map, then Milk × 2 and Bread × 3 after filter. Calling decrement for an absent ID leaves the logical cart contents unchanged.
+
+### 5.3 Get count
+
+```tsx
+const getProductCount = (productId: string) => {
+  const item = cartItems.find(
+    (item) => item.product.id === productId
+  );
+
+  return item?.count ?? 0;
+};
+```
+
+find returns the matching item or undefined. Optional chaining avoids accessing count on undefined; nullish coalescing defaults to 0 only for null or undefined. This reads the current render's cart state; do not store a separate quantity state in every ProductCard.
+
+### 5.4 Complete updated src/context/CartContext.tsx
+
+```tsx
+import {
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import type { CartItem } from '@/types/cart';
+import type { Product } from '@/types/product';
+
+type CartContextType = {
+  cartItems: CartItem[];
+  addToCart: (product: Product) => void;
+  decrementQuantity: (productId: string) => void;
+  getProductCount: (productId: string) => number;
+};
+
+const CartContext = createContext<
+  CartContextType | undefined
+>(undefined);
+
+export function CartProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  // Add a new product or increment its count
+  const addToCart = (product: Product) => {
+    setCartItems((prev) => {
+      const existingItem = prev.find(
+        (item) => item.product.id === product.id
+      );
+
+      if (existingItem) {
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, count: item.count + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...prev,
+        {
+          product,
+          count: 1,
+        },
+      ];
+    });
+  };
+
+  // NEW: Decrease quantity or remove product
+  const decrementQuantity = (productId: string) => {
+    setCartItems((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === productId
+            ? { ...item, count: item.count - 1 }
+            : item
+        )
+        .filter((item) => item.count > 0)
+    );
+  };
+
+  // NEW: Get current product count
+  const getProductCount = (productId: string) => {
+    const item = cartItems.find(
+      (item) => item.product.id === productId
+    );
+
+    return item?.count ?? 0;
+  };
+
+  return (
+    <CartContext.Provider
+      value={{
+        cartItems,
+        addToCart,
+        decrementQuantity,
+        getProductCount,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart() {
+  const context = useContext(CartContext);
+
+  if (!context) {
+    throw new Error(
+      'useCart must be used within a CartProvider'
+    );
+  }
+
+  return context;
+}
+```
+
+### Checkpoint and testing
+
+Replace the local context file, ensure TypeScript reports no new errors, and verify that existing ADD behaviour and navigation still work. Dry run the new action: add a product twice, decrement once (count 1), decrement again (item removed, getProductCount returns 0). The decrement action is not wired to the UI yet, so interactive testing of it will happen in the next step. No database changes or local product arrays.
+
+**Next checkpoint:** Wire ProductCard quantity selector using the context actions and current count; retain existing Supabase fetching and grid layout.
