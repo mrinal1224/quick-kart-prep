@@ -301,3 +301,60 @@ export function useCart() {
 - No cart data is written to Supabase; restarting the app resets in-memory state.
 
 **Next checkpoint:** Wrap the root layout in CartProvider, connect the ADD callback in CategoryScreen and test with actual Supabase products. Then extend cart actions and build the cart UI incrementally.
+
+
+## Instructor deep dive — Line-by-line CartContext walkthrough
+
+Use after the complete file checkpoint, before integrating the provider.
+
+| Code | Explanation |
+|---|---|
+| `createContext` | Creates a context object; it does not create or maintain state. |
+| `useContext` | Reads the value of the nearest matching provider above the consumer. |
+| `useState` | Stores cart state in the provider component. |
+| `type ReactNode` | Describes renderable children, including elements, strings, numbers, fragments and null. |
+| `import type { CartItem }` and `Product` | Type-only imports are erased at runtime; products themselves come from Supabase. |
+| `type CartContextType` | Defines the contract exposed to consumers, not an implementation. |
+| `cartItems: CartItem[]` | Array of selected product snapshots and package counts. |
+| `addToCart: (product: Product) => void` | Action accepts a Product and exposes no useful return value. |
+| `createContext<CartContextType \| undefined>(undefined)` | Union type permits a missing-provider default; this is distinct from the initial empty cart. |
+| `export function CartProvider({ children }: { children: ReactNode })` | Exported React component accepts a destructured, typed children prop. |
+| `useState<CartItem[]>([])` | Initial cart is empty. State is local to the provider but shared with its descendants through context. |
+| `const addToCart = (product: Product) =>` | Receives the actual product passed from the catalogue UI. |
+| `setCartItems((prev) => ...)` | Functional updater receives the latest pending state, preventing stale-state errors for queued updates. |
+| `prev.find(item => item.product.id === product.id)` | Finds first matching product by stable ID; returns undefined if absent. |
+| `if (existingItem)` | A matching object is truthy, so enter the increment branch. |
+| `return prev.map(...)` | Returns a new array; leaves the previous array unchanged. |
+| `{ ...item, count: item.count + 1 }` | Copies the matching object and overwrites its count with the incremented value. |
+| `: item` | Preserves the unchanged item and its reference. |
+| `return [...prev, { product, count: 1 }]` | New array with existing items and a new cart item; product is shorthand for product: product. |
+| `<CartContext.Provider value={{ cartItems, addToCart }}>` | Supplies state and action to descendants. Outer braces enter JavaScript in JSX; inner braces create an object. |
+| `{children}` | Renders the wrapped application subtree. |
+| `export function useCart()` | Custom hook standardizes consumption and encapsulates the context. |
+| `const context = useContext(CartContext)` | Reads the nearest provider, or the default undefined if none exists. |
+| `if (!context) throw new Error(...)` | Fails clearly when provider is missing and narrows the type. |
+| `return context` | Returns a valid CartContextType after the guard. |
+
+### Teaching notes
+
+**Functional updates:** When multiple state updates are queued using the same captured state, direct updates may overwrite each other. Functional updaters receive pending state in sequence. Three queued increments from zero should reach three. Separate user clicks do not necessarily exhibit the stale-state issue.
+
+**Immutability:** Do not write existingItem.count++ and return prev. React may skip a state update when Object.is compares the same array reference. Our map creates a new array, a new object for the changed item, and preserves unchanged item references.
+
+**Dry run:** Start with Milk × 2, Butter × 1, Bread × 3. Adding Butter finds its ID, maps over all three items, returns Milk unchanged, creates Butter × 2, and returns Bread unchanged. Adding a new product uses the append branch. Never confuse package quantity with cart count.
+
+**Why expose actions rather than setCartItems?** Keep cart business rules centralized in the provider; consumers use the public actions. For this small teaching example, no context memoization is necessary.
+
+**Render flow after integration:** Supabase product → CategoryScreen → ProductCard ADD callback → addToCart → state update → provider re-render → context consumers receive new value. Context itself does not write to Supabase. Cart state lasts while the provider stays mounted and resets on application restart.
+
+### Quick oral assessment
+
+1. Does createContext manage state? No; useState owns it.
+2. Why compare IDs rather than names or object references? Stable product identity.
+3. Why use find and map? Detect existence and immutably update the matching item.
+4. Why is default context undefined while initial cart is an empty array? Missing provider versus valid empty cart.
+5. Why not expose the raw setter? Centralized business logic.
+6. Will cart persist after restart? No, persistence is a later milestone.
+7. Does adding a product update Supabase? No, catalogue and cart state have separate responsibilities.
+
+**Checkpoint:** This is an explanation of the existing Steps 1–3 file only. No additional application implementation is introduced.
