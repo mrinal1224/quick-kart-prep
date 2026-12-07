@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
@@ -10,6 +10,10 @@ import type { Product } from '@/types/product';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const [listWidth, setListWidth] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
+  // Two columns share the available width after horizontal padding and gap.
+  const cardWidth = Math.max(0, ((listWidth || windowWidth) - 32 - 12) / 2);
 
   const [category, setCategory] = useState<Category | undefined>();
   const [categoryProducts, setCategoryProducts] = useState<Product[]>([]);
@@ -57,6 +61,7 @@ export default function CategoryScreen() {
 
       {loading ? <Text style={styles.emptyText}>Loading products...</Text> : error ? <Text style={styles.emptyText}>{error}</Text> : category ? (
         <FlatList
+          onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
           data={categoryProducts}
           keyExtractor={(item) => item.id}
           numColumns={2}
@@ -71,7 +76,7 @@ export default function CategoryScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <View style={styles.productWrapper}>
+            <View style={[styles.productWrapper, { width: cardWidth }]}>
               <ProductCard product={item} onAdd={handleAdd} />
             </View>
           )}
@@ -121,7 +126,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   productWrapper: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   emptyText: {
     color: '#6B7280',
