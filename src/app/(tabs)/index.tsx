@@ -16,15 +16,19 @@ import { useRouter } from 'expo-router';
 
 import { supabase } from '../../../utils/supabase';
 import CategoryCard from '@/components/CategoryCard';
-import { categories, type Category } from '@/data/categories';
+import type { Category } from '@/types/category';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const [categoryList, setCategoryList] = useState<Category[]>(supabase ? [] : categories);
-  const [loading, setLoading] = useState(Boolean(supabase));
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setError('Supabase is not configured. Check your .env file.');
+      setLoading(false);
+      return;
+    }
     let active = true;
     supabase.from('categories').select('id,name,image').then(({ data, error }) => {
       if (!active) return;

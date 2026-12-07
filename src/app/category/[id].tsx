@@ -5,8 +5,8 @@ import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
-import { categories, type Category } from '@/data/categories';
-import { products, type Product } from '@/data/products';
+import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,8 +23,7 @@ export default function CategoryScreen() {
     setCategoryProducts([]);
     async function load() {
       if (!supabase) {
-        setCategory(categories.find(item => item.id === id));
-        setCategoryProducts(products.filter(item => item.category_id === id));
+        setError('Supabase is not configured. Check your .env file.');
         setLoading(false);
         return;
       }
