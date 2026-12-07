@@ -47,6 +47,14 @@ export default function CategoryScreen() {
     return () => { active = false; };
   }, [id]);
 
+  // Pad only the UI list, never the actual products from Supabase.
+  const gridItems: { key: string; product: Product | null }[] =
+    categoryProducts.map(product => ({ key: `product-${product.id}`, product }));
+
+  if (gridItems.length % 2 !== 0) {
+    gridItems.push({ key: 'empty-column', product: null });
+  }
+
   const handleAdd = (product: Product) => {
     Alert.alert('Coming soon', `Cart functionality for ${product.name} is coming next!`);
   };
@@ -57,8 +65,8 @@ export default function CategoryScreen() {
 
       {loading ? <Text style={styles.emptyText}>Loading products...</Text> : error ? <Text style={styles.emptyText}>{error}</Text> : category ? (
         <FlatList
-          data={categoryProducts}
-          keyExtractor={(item) => item.id}
+          data={gridItems}
+          keyExtractor={(item) => item.key}
           numColumns={2}
           columnWrapperStyle={styles.row}
           contentContainerStyle={styles.listContent}
@@ -72,7 +80,9 @@ export default function CategoryScreen() {
           }
           renderItem={({ item }) => (
             <View style={styles.productWrapper}>
-              <ProductCard product={item} onAdd={handleAdd} />
+              {item.product && (
+                <ProductCard product={item.product} onAdd={handleAdd} />
+              )}
             </View>
           )}
           ListEmptyComponent={
@@ -117,13 +127,12 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   row: {
-    justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 12,
   },
   productWrapper: {
-    flexBasis: '48%',
-    flexGrow: 0,
-    flexShrink: 0,
+    flex: 1,
+    minWidth: 0,
   },
   emptyText: {
     color: '#6B7280',
