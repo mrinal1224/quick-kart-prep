@@ -1,109 +1,183 @@
-// A Product describes one item that customers can browse in QuickKart.
+
 export type Product = {
   id: string;
-  categoryId: string;
   name: string;
-  price: number;
-  quantity: string;
   image: string;
+  category_id: string;
+  quantity: string;
+  price: number;
 };
 
-// Local sample data for learning. We will load products from an API later.
 export const products: Product[] = [
+  // DAIRY - Category 1
   {
-    id: 'p1',
-    categoryId: '1',
-    name: 'Fresh Milk',
-    price: 32,
-    quantity: '500 ml',
-    image: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400',
-  },
-  {
-    id: 'p2',
-    categoryId: '1',
-    name: 'Butter',
-    price: 60,
-    quantity: '100 g',
-    image: 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=400',
-  },
-  {
-    id: 'p3',
-    categoryId: '2',
-    name: 'Fresh Apples',
-    price: 120,
-    quantity: '4 pcs',
-    image: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=400',
-  },
-  {
-    id: 'p4',
-    categoryId: '2',
-    name: 'Bananas',
-    price: 50,
-    quantity: '6 pcs',
-    image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=400',
-  },
-  {
-    id: 'p5',
-    categoryId: '3',
-    name: 'Tomatoes',
-    price: 35,
-    quantity: '500 g',
-    image: 'https://images.unsplash.com/photo-1546470427-e5b89cd551b8?w=400',
-  },
-  {
-    id: 'p6',
-    categoryId: '3',
-    name: 'Carrots',
-    price: 40,
-    quantity: '500 g',
-    image: 'https://images.unsplash.com/photo-1447175008436-054170c2e979?w=400',
-  },
-  {
-    id: 'p7',
-    categoryId: '4',
-    name: 'Whole Wheat Bread',
-    price: 55,
-    quantity: '1 loaf',
-    image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400',
-  },
-  {
-    id: 'p8',
-    categoryId: '4',
-    name: 'Croissant',
-    price: 70,
-    quantity: '2 pcs',
-    image: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=400',
-  },
-  {
-    id: 'p9',
-    categoryId: '5',
-    name: 'Potato Chips',
+    id: "prod-1",
+    name: "Amul Fresh Milk",
+    image: "https://placehold.co/300x300?text=Milk",
+    category_id: "1",
+    quantity: "500 ml",
     price: 30,
-    quantity: '50 g',
-    image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=400',
   },
   {
-    id: 'p10',
-    categoryId: '5',
-    name: 'Popcorn',
+    id: "prod-2",
+    name: "Amul Butter",
+    image: "https://placehold.co/300x300?text=Butter",
+    category_id: "1",
+    quantity: "100 g",
+    price: 60,
+  },
+  {
+    id: "prod-3",
+    name: "Fresh Paneer",
+    image: "https://placehold.co/300x300?text=Paneer",
+    category_id: "1",
+    quantity: "200 g",
+    price: 95,
+  },
+  {
+    id: "prod-4",
+    name: "Greek Yogurt",
+    image: "https://placehold.co/300x300?text=Yogurt",
+    category_id: "1",
+    quantity: "400 g",
+    price: 120,
+  },
+
+  // FRUITS - Category 2
+  {
+    id: "prod-5",
+    name: "Fresh Bananas",
+    image: "https://placehold.co/300x300?text=Bananas",
+    category_id: "2",
+    quantity: "6 pcs",
     price: 45,
-    quantity: '75 g',
-    image: 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?w=400',
   },
   {
-    id: 'p11',
-    categoryId: '6',
-    name: 'Orange Juice',
+    id: "prod-6",
+    name: "Red Apples",
+    image: "https://placehold.co/300x300?text=Apples",
+    category_id: "2",
+    quantity: "1 kg",
+    price: 180,
+  },
+  {
+    id: "prod-7",
+    name: "Sweet Oranges",
+    image: "https://placehold.co/300x300?text=Oranges",
+    category_id: "2",
+    quantity: "1 kg",
+    price: 100,
+  },
+
+  // VEGETABLES - Category 3
+  {
+    id: "prod-8",
+    name: "Fresh Tomatoes",
+    image: "https://placehold.co/300x300?text=Tomatoes",
+    category_id: "3",
+    quantity: "500 g",
+    price: 35,
+  },
+  {
+    id: "prod-9",
+    name: "Potatoes",
+    image: "https://placehold.co/300x300?text=Potatoes",
+    category_id: "3",
+    quantity: "1 kg",
+    price: 40,
+  },
+  {
+    id: "prod-10",
+    name: "Fresh Onions",
+    image: "https://placehold.co/300x300?text=Onions",
+    category_id: "3",
+    quantity: "1 kg",
+    price: 45,
+  },
+
+  // BAKERY - Category 4
+  {
+    id: "prod-11",
+    name: "Brown Bread",
+    image: "https://placehold.co/300x300?text=Bread",
+    category_id: "4",
+    quantity: "400 g",
+    price: 55,
+  },
+  {
+    id: "prod-12",
+    name: "Chocolate Muffins",
+    image: "https://placehold.co/300x300?text=Muffins",
+    category_id: "4",
+    quantity: "4 pcs",
+    price: 120,
+  },
+  {
+    id: "prod-13",
+    name: "Butter Croissant",
+    image: "https://placehold.co/300x300?text=Croissant",
+    category_id: "4",
+    quantity: "2 pcs",
     price: 90,
-    quantity: '1 L',
-    image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=400',
+  },
+
+  // SNACKS - Category 5
+  {
+    id: "prod-14",
+    name: "Lays Classic Salted",
+    image: "https://placehold.co/300x300?text=Lays",
+    category_id: "5",
+    quantity: "52 g",
+    price: 20,
   },
   {
-    id: 'p12',
-    categoryId: '6',
-    name: 'Cold Coffee',
-    price: 85,
-    quantity: '250 ml',
-    image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
+    id: "prod-15",
+    name: "Kurkure Masala Munch",
+    image: "https://placehold.co/300x300?text=Kurkure",
+    category_id: "5",
+    quantity: "75 g",
+    price: 20,
+  },
+  {
+    id: "prod-16",
+    name: "Oreo Biscuits",
+    image: "https://placehold.co/300x300?text=Oreo",
+    category_id: "5",
+    quantity: "120 g",
+    price: 40,
+  },
+  {
+    id: "prod-17",
+    name: "Cadbury Dairy Milk",
+    image: "https://placehold.co/300x300?text=Chocolate",
+    category_id: "5",
+    quantity: "50 g",
+    price: 50,
+  },
+
+  // BEVERAGES - Category 6
+  {
+    id: "prod-18",
+    name: "Coca Cola",
+    image: "https://placehold.co/300x300?text=Coca+Cola",
+    category_id: "6",
+    quantity: "750 ml",
+    price: 45,
+  },
+  {
+    id: "prod-19",
+    name: "Tropicana Orange Juice",
+    image: "https://placehold.co/300x300?text=Orange+Juice",
+    category_id: "6",
+    quantity: "1 L",
+    price: 120,
+  },
+  {
+    id: "prod-20",
+    name: "Red Bull Energy Drink",
+    image: "https://placehold.co/300x300?text=Red+Bull",
+    category_id: "6",
+    quantity: "250 ml",
+    price: 125,
   },
 ];

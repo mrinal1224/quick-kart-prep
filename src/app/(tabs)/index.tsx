@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -14,11 +14,26 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
+import { supabase } from '../../../utils/supabase';
 import CategoryCard from '@/components/CategoryCard';
 import { categories, type Category } from '@/data/categories';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const [categoryList, setCategoryList] = useState<Category[]>(supabase ? [] : categories);
+  const [loading, setLoading] = useState(Boolean(supabase));
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    supabase.from('categories').select('id,name,image').then(({ data, error }) => {
+      if (!active) return;
+      if (error) setError(error.message);
+      else setCategoryList((data ?? []).map(item => ({ ...item, id: String(item.id) })));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -133,8 +148,11 @@ export default function HomeScreen() {
             Shop by Category
           </RNText>
 
+          {loading && <RNText>Loading categories...</RNText>}
+          {!!error && <RNText>{error}</RNText>}
+          {!loading && !error && categoryList.length === 0 && <RNText>No categories available.</RNText>}
           <View style={styles.categoryGrid}>
-            {categories.map((category) => (
+            {categoryList.map((category) => (
               <View
                 key={category.id}
                 style={styles.categoryWrapper}

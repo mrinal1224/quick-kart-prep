@@ -1,16 +1,52 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../../../utils/supabase';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
-import { categories } from '@/data/categories';
+import { categories, type Category } from '@/data/categories';
 import { products, type Product } from '@/data/products';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const category = categories.find((item) => item.id === id);
-  const categoryProducts = products.filter((product) => product.categoryId === id);
+  const [category, setCategory] = useState<Category | undefined>();
+  const [categoryProducts, setCategoryProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    setCategory(undefined);
+    setCategoryProducts([]);
+    async function load() {
+      if (!supabase) {
+        setCategory(categories.find(item => item.id === id));
+        setCategoryProducts(products.filter(item => item.category_id === id));
+        setLoading(false);
+        return;
+      }
+      const [categoryResult, productResult] = await Promise.all([
+        supabase.from('categories').select('id,name,image').eq('id', id).maybeSingle(),
+        supabase.from('products').select('id,name,image,category_id,quantity,price').eq('category_id', id),
+      ]);
+      if (!active) return;
+      const failure = categoryResult.error ?? productResult.error;
+      if (failure) setError(failure.message);
+      else {
+        const row = categoryResult.data;
+        setCategory(row ? { ...row, id: String(row.id) } : undefined);
+        setCategoryProducts((productResult.data ?? []).map(item => ({
+          ...item, id: String(item.id), category_id: String(item.category_id), price: Number(item.price),
+        })));
+      }
+      setLoading(false);
+    }
+    void load();
+    return () => { active = false; };
+  }, [id]);
 
   const handleAdd = (product: Product) => {
     Alert.alert('Coming soon', `Cart functionality for ${product.name} is coming next!`);
@@ -20,7 +56,7 @@ export default function CategoryScreen() {
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
-      {category ? (
+      {loading ? <Text style={styles.emptyText}>Loading products...</Text> : error ? <Text style={styles.emptyText}>{error}</Text> : category ? (
         <FlatList
           data={categoryProducts}
           keyExtractor={(item) => item.id}
