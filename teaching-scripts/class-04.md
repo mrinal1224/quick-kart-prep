@@ -4,7 +4,7 @@
 
 **Class aim:** Build a shopping cart that shares state across screens using React Context API. Products come from Supabase; cart state is initially in memory. Persistence, authentication and checkout are later milestones.
 
-**Living script:** Add each implementation step as it is covered. This revision covers Steps 1–3 only; provider integration and UI wiring are not yet implemented in this checkpoint.
+**Living script:** Add each implementation step as it is covered. This revision covers Steps 1–4, including local implementation instructions for provider integration and ADD wiring.
 
 ## Starting checkpoint
 
@@ -358,3 +358,229 @@ Use after the complete file checkpoint, before integrating the provider.
 7. Does adding a product update Supabase? No, catalogue and cart state have separate responsibilities.
 
 **Checkpoint:** This is an explanation of the existing Steps 1–3 file only. No additional application implementation is introduced.
+
+
+## Step 4 — Integrate CartProvider and connect the ADD button
+
+**Goal:** Make the cart available across navigation and verify real Supabase products enter shared state. Do not implement quantity controls or the cart screen yet.
+
+### 4.1 Root layout
+
+Import CartProvider in `src/app/_layout.tsx` and wrap the existing ThemeProvider and Stack with it. Root placement keeps one provider mounted during ordinary screen navigation. State belongs to the provider; mounting independent providers in different screens would create independent carts.
+
+Complete updated file:
+
+```tsx
+import { Stack, DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useColorScheme } from 'react-native';
+
+import { AnimatedSplashOverlay } from '@/components/animated-icon';
+
+import { CartProvider } from '@/context/CartContext';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const colorScheme = useColorScheme();
+
+  return (
+    <CartProvider>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <AnimatedSplashOverlay />
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
+      </ThemeProvider>
+    </CartProvider>
+  );
+}
+
+```
+
+### 4.2 Connect CategoryScreen
+
+Import useCart, call it at the top level of CategoryScreen and replace the placeholder alert with addToCart(product). Remove the unused Alert import. Keep the current Supabase queries and invisible grid cell layout unchanged.
+
+ProductCard already accepts an onAdd callback and invokes onAdd(product) when ADD is pressed. No ProductCard changes are required.
+
+### 4.3 Temporary logging and testing
+
+Add a useEffect with cartItems as the dependency. It runs on mount and after committed changes to cartItems. Logging immediately after addToCart may show the previous render's state because the state update is scheduled. Remove the temporary effect once the cart UI provides visible feedback.
+
+Complete updated `src/app/category/[id].tsx`:
+
+```tsx
+import { useEffect, useState } from 'react';
+import { supabase } from '../../../utils/supabase';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useCart } from '@/context/CartContext';
+import ProductCard from '@/components/ProductCard';
+import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
+
+export default function CategoryScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { cartItems, addToCart } = useCart();
+
+  useEffect(() => {
+    console.log('Current Cart:', JSON.stringify(cartItems, null, 2));
+  }, [cartItems]);
+
+  const [category, setCategory] = useState<Category | undefined>();
+  const [categoryProducts, setCategoryProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    setCategory(undefined);
+    setCategoryProducts([]);
+    async function load() {
+      if (!supabase) {
+        setError('Supabase is not configured. Check your .env file.');
+        setLoading(false);
+        return;
+      }
+      const [categoryResult, productResult] = await Promise.all([
+        supabase.from('category').select('id,name,image').eq('id', id).maybeSingle(),
+        supabase.from('products').select('id,name,image,category_id,quantity,price').eq('category_id', id),
+      ]);
+      if (!active) return;
+      if (categoryResult.error) setError(`Category: ${categoryResult.error.message}`);
+      else if (productResult.error) setError(`Products: ${productResult.error.message}`);
+      else {
+        const row = categoryResult.data;
+        setCategory(row ? { ...row, id: String(row.id) } : undefined);
+        setCategoryProducts((productResult.data ?? []).map(item => ({
+          ...item, id: String(item.id), category_id: String(item.category_id), price: Number(item.price),
+        })));
+      }
+      setLoading(false);
+    }
+    void load();
+    return () => { active = false; };
+  }, [id]);
+
+  // Pad only the UI list, never the actual products from Supabase.
+  const gridItems: { key: string; product: Product | null }[] =
+    categoryProducts.map(product => ({ key: `product-${product.id}`, product }));
+
+  if (gridItems.length % 2 !== 0) {
+    gridItems.push({ key: 'empty-column', product: null });
+  }
+
+  const handleAdd = (product: Product) => {
+    addToCart(product);
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+
+      {loading ? <Text style={styles.emptyText}>Loading products...</Text> : error ? <Text style={styles.emptyText}>{error}</Text> : category ? (
+        <FlatList
+          data={gridItems}
+          keyExtractor={(item) => item.key}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Text style={styles.heading}>{category.name}</Text>
+              <Text style={styles.description}>
+                {categoryProducts.length} products available
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.productWrapper}>
+              {item.product && (
+                <ProductCard product={item.product} onAdd={handleAdd} />
+              )}
+            </View>
+          )}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              No products available in this category yet.
+            </Text>
+          }
+        />
+      ) : (
+        <View style={styles.notFound}>
+          <Text style={styles.heading}>Category not found</Text>
+          <Text style={styles.description}>
+            No category exists with ID: {id ?? 'unknown'}
+          </Text>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 24,
+  },
+  header: {
+    marginBottom: 20,
+  },
+  heading: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#18181B',
+  },
+  description: {
+    marginTop: 6,
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  row: {
+    gap: 12,
+    marginBottom: 12,
+  },
+  productWrapper: {
+    flex: 1,
+    minWidth: 0,
+  },
+  emptyText: {
+    color: '#6B7280',
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 15,
+  },
+  notFound: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+});
+
+```
+
+### Execution flow
+
+ProductCard ADD → onAdd(product) → CategoryScreen handleAdd → addToCart(product) → functional state update → provider supplies updated value → consumers receive updated cartItems.
+
+### Test checkpoint
+
+1. Start Expo with the configured local Supabase environment.
+2. Open Fruits and press ADD on one product. Console shows one CartItem with count 1.
+3. Press ADD on the same product again. Count becomes 2, not a duplicate item.
+4. Go back and open Dairy. Add another product. The previous item remains in the cart.
+5. Restart the application. The in-memory cart resets.
+
+Expected simplified state after bananas twice and butter once: [{ product: bananaProduct, count: 2 }, { product: butterProduct, count: 1 }]. Actual products, IDs and prices come from Supabase. The ADD button label does not change yet. Do not write cart data into the database.
+
+**Next checkpoint:** Add decrement and quantity controls, then derive totals and build the cart screen. Runtime testing is to be performed locally.
