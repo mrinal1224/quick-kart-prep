@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
@@ -55,10 +55,6 @@ export default function CategoryScreen() {
     gridItems.push({ key: 'empty-column', product: null });
   }
 
-  const handleAdd = (product: Product) => {
-    Alert.alert('Coming soon', `Cart functionality for ${product.name} is coming next!`);
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
@@ -81,7 +77,7 @@ export default function CategoryScreen() {
           renderItem={({ item }) => (
             <View style={styles.productWrapper}>
               {item.product && (
-                <ProductCard product={item.product} onAdd={handleAdd} />
+                <ProductCard product={item.product} />
               )}
             </View>
           )}
