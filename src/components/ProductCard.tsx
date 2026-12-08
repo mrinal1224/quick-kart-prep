@@ -32,6 +32,7 @@ export default function ProductCard({
           source={{ uri: product.image }}
           style={styles.image}
           resizeMode="cover"
+          accessibilityLabel={product.name}
         />
       </View>
 
@@ -52,6 +53,8 @@ export default function ProductCard({
           <Pressable
             style={styles.addButton}
             onPress={() => addToCart(product)}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name} to cart`}
           >
             <Text style={styles.addButtonText}>
               ADD
@@ -64,6 +67,8 @@ export default function ProductCard({
               onPress={() =>
                 decrementQuantity(product.id)
               }
+              accessibilityRole="button"
+              accessibilityLabel={`Decrease ${product.name} quantity`}
             >
               <Text style={styles.quantityButtonText}>
                 −
@@ -77,6 +82,8 @@ export default function ProductCard({
             <Pressable
               style={styles.quantityButton}
               onPress={() => addToCart(product)}
+              accessibilityRole="button"
+              accessibilityLabel={`Increase ${product.name} quantity`}
             >
               <Text style={styles.quantityButtonText}>
                 +
