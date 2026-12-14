@@ -36,6 +36,20 @@ export default function SignupScreen() {
     }
   };
 
+  // Resume a pending signup without entering the password again.
+  const openVerification = () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Enter your email address to continue verification.');
+      return;
+    }
+
+    router.replace({
+      pathname: '/verify-email',
+      params: { email: normalizedEmail },
+    });
+  };
+
   const handleSignup = async () => {
     if (loading || success) return;
 
@@ -103,9 +117,10 @@ export default function SignupScreen() {
       if (data.session) {
         setSuccess('Account created! You are signed in.');
       } else {
-        setSuccess(
-          'If confirmation is required, check your email for the verification link. You can sign in after verifying your email.'
-        );
+        router.replace({
+          pathname: '/verify-email',
+          params: { email: normalizedEmail, sent: '1' },
+        });
       }
     } catch {
       setError('Unable to reach the authentication service. Please try again.');
@@ -219,6 +234,14 @@ export default function SignupScreen() {
                 ) : (
                   <Text style={styles.buttonText}>Create account</Text>
                 )}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={loading}
+                style={{ alignItems: 'center', padding: 16 }}
+                onPress={openVerification}
+              >
+                <Text style={styles.backText}>Already registered? Verify email</Text>
               </Pressable>
             </>
           )}
