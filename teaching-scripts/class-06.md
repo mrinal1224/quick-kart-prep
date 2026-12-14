@@ -2,16 +2,16 @@
 
 **Duration:** 120 minutes (planned)  
 **Project:** QuickKart — Expo Router, React Native, TypeScript, Supabase  
-**Current checkpoint:** Step 1 — Mobile authentication infrastructure
+**Current checkpoint:** Step 2 — Signup screen and registration
 
-> Instructor note: Extend this same file after each live-coding step. Do not teach signup, login, protected routes or profile as already implemented.
+> Instructor note: Extend this same file after each live-coding step. Signup is implemented; login, protected routes and profile are upcoming.
 
 ## Class outcomes and sequence
 
 | Time | Topic | Status |
 | --- | --- | --- |
 | 0–25 min | Auth concepts, dashboard, client configuration | Step 1 |
-| 25–45 min | Signup screen and registration | Upcoming |
+| 25–45 min | Signup screen and registration | Step 2 |
 | 45–60 min | Login screen | Upcoming |
 | 60–85 min | AuthContext and session listener | Upcoming |
 | 85–100 min | Protected routes | Upcoming |
@@ -278,9 +278,402 @@ Testing limitation: the GitHub checkpoint was statically reviewed; npm registry,
 | Can we use service_role in Expo? | No; public client bundles are inspectable. |
 | Does getSession prove login works? | No; it only checks local session initialization here. |
 
-## Next step — Signup screen (not implemented yet)
+## Step 2 — Signup screen and registration
 
-Build email/password registration with name metadata, validation, loading state, error handling and conditional email confirmation. Then extend this teaching script in the same file. Do not add protected routes until auth state is available.
+**Goal:** create a real user using email/password, with full name metadata and clear feedback. Do not implement login, AuthContext, route guards or profile yet. The existing Home profile icon temporarily opens signup; it is not a protected route.
+
+### 2.1 Explain the request/response before coding
+
+Ask: "Why don't we insert a password into a public users table?" Expected: credential handling belongs to the Auth service, which validates credentials and hashes passwords.
+
+```text
+Form -> client-side validation -> supabase.auth.signUp()
+     -> Supabase Auth service -> user and optional session / error
+     -> UI success message or error message
+```
+
+For a new valid email/password signup, with email confirmation enabled, the SDK normally returns a user and null session. With confirmation disabled it can return an authenticated session immediately. A user object is not proof of a new account: duplicate-account responses may be intentionally obfuscated to avoid email enumeration. Do not reveal whether an address exists based on the response. The dashboard is the instructor's administrative verification tool, not something available to the app.
+
+### 2.2 Create the screen and its temporary navigation
+
+Create [src/app/signup.tsx](../src/app/signup.tsx). Expo Router maps this file to /signup.
+
+In [src/app/_layout.tsx](../src/app/_layout.tsx), add this inside the existing Stack:
+
+```tsx
+<Stack.Screen name="signup" options={{ headerShown: false }} />
+```
+
+The route is discovered automatically; this declaration configures the header. The screen supplies its own Back button. Keep the existing CartProvider, splash overlay, ThemeProvider and lifecycle effect.
+
+In [src/app/(tabs)/index.tsx](../src/app/(tabs)/index.tsx), replace only the profile icon View:
+
+```tsx
+<Pressable
+  style={styles.profileIcon}
+  onPress={() => router.push('/signup')}
+  accessibilityRole="button"
+  accessibilityLabel="Create an account"
+>
+  <RNText style={styles.profileEmoji}>👤</RNText>
+</Pressable>
+```
+
+router.push adds a screen to the navigation stack. Back pops it; if a direct URL has no back history, replace with /(tabs). Later we replace this temporary entry point with auth-aware navigation.
+
+### 2.3 State and form design
+
+Teach four controlled inputs (name, email, password, confirmPassword), loading, error and success. value and onChangeText bind input to state. secureTextEntry masks the display, not encryption. keyboardType selects a useful keyboard; it does not validate. autoCapitalize="none" avoids unwanted capitalization for credentials. KeyboardAvoidingView and ScrollView keep the form usable with the keyboard open. Editable and disabled props prevent changes/repeated submissions while the request is in flight.
+
+### 2.4 Validation and credential handling
+
+Trim name and email, normalize email to lowercase for this app, but do not trim or modify passwords. Check required fields, a simple email shape, minimum eight characters (our classroom UX policy, not a substitute for the server's configurable policy), and matching confirmation. The confirmation field is local only; never send it to Supabase. Client checks improve UX and reduce avoidable requests; server validation remains authoritative.
+
+### 2.5 The Supabase call
+
+```tsx
+const { data, error: authError } = await client.auth.signUp({
+  email: normalizedEmail,
+  password,
+  options: {
+    data: { full_name: fullName },
+  },
+});
+```
+
+- client is the same nullable Supabase client configured in Step 1.
+- signUp sends the registration request over HTTPS.
+- Await pauses this async function, not the UI thread.
+- Destructure data and rename the returned error to authError so it is not confused with React error state.
+- options.data stores full_name in user metadata (user.user_metadata.full_name), not a separate profiles table.
+- User-editable metadata is not suitable for permissions or roles. RLS and trusted claims must enforce authorization.
+- SDK-reported errors are handled explicitly; catch handles unexpected exceptions. The error display avoids dumping long HTML gateway responses, as encountered in Step 0.
+- finally clears the loading flag regardless of outcome. Never log passwords, access tokens, or refresh tokens.
+- If a session exists, Step 1 storage can persist it; otherwise show neutral verification guidance. No deep-link callback or email template configuration is added in this checkpoint. Confirmation delivery and redirect settings must be configured separately if testing that path.
+- Clear password fields on success and prevent another submission from the same screen.
+
+### 2.6 Complete live-coding file
+
+```tsx
+import { useState } from 'react';
+
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { supabase } from '../../utils/supabase';
+
+export default function SignupScreen() {
+  const router = useRouter();
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const goHome = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
+
+  const handleSignup = async () => {
+    if (loading || success) return;
+
+    setError('');
+
+    const fullName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Validate before calling the authentication service.
+    if (!fullName || !normalizedEmail || !password || !confirmPassword) {
+      setError('Please fill in all fields.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError('Password must contain at least 8 characters.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    const client = supabase;
+
+    if (!client) {
+      setError('Supabase is not configured. Check your .env file.');
+      return;
+    }
+
+    Keyboard.dismiss();
+    setLoading(true);
+
+    try {
+      const { data, error: authError } = await client.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          data: {
+            full_name: fullName,
+          },
+        },
+      });
+
+      if (authError) {
+        // Do not render an entire HTML gateway error in the UI.
+        const message = authError.message;
+        setError(
+          /<[^>]+>/.test(message) || message.length > 250
+            ? 'Authentication service is temporarily unavailable. Please try again.'
+            : message
+        );
+        return;
+      }
+
+      setPassword('');
+      setConfirmPassword('');
+
+      if (data.session) {
+        setSuccess('Account created! You are signed in.');
+      } else {
+        setSuccess(
+          'If confirmation is required, check your email for the verification link. You can sign in after verifying your email.'
+        );
+      }
+    } catch {
+      setError('Unable to reach the authentication service. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Pressable
+            accessibilityRole="button"
+            disabled={loading}
+            onPress={goHome}
+            style={styles.backButton}
+          >
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+
+          <View style={styles.banner}>
+            <Text style={styles.brand}>QUICKKART</Text>
+            <Text style={styles.tagline}>Delivery in 10 minutes</Text>
+          </View>
+
+          <Text style={styles.title}>Create account</Text>
+          <Text style={styles.subtitle}>Start shopping with QuickKart.</Text>
+
+          {!success && (
+            <>
+              <Text style={styles.label}>Full name</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Full name"
+                placeholder="Enter your name"
+                placeholderTextColor="#71717A"
+                autoCapitalize="words"
+                autoComplete="name"
+                value={name}
+                onChangeText={setName}
+                editable={!loading}
+              />
+
+              <Text style={styles.label}>Email address</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Email address"
+                placeholder="you@example.com"
+                placeholderTextColor="#71717A"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                value={email}
+                onChangeText={setEmail}
+                editable={!loading}
+              />
+
+              <Text style={styles.label}>Password</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Password"
+                placeholder="At least 8 characters"
+                placeholderTextColor="#71717A"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="new-password"
+                value={password}
+                onChangeText={setPassword}
+                editable={!loading}
+              />
+
+              <Text style={styles.label}>Confirm password</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Confirm password"
+                placeholder="Re-enter your password"
+                placeholderTextColor="#71717A"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                editable={!loading}
+              />
+
+              {!!error && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              )}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loading, busy: loading }}
+                style={[styles.button, loading && styles.disabled]}
+                onPress={handleSignup}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#18181B" />
+                ) : (
+                  <Text style={styles.buttonText}>Create account</Text>
+                )}
+              </Pressable>
+            </>
+          )}
+
+          {!!success && (
+            <>
+              <Text accessibilityRole="alert" style={styles.success}>
+                {success}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={goHome}
+              >
+                <Text style={styles.buttonText}>Back to Home</Text>
+              </Pressable>
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  flex: { flex: 1 },
+  content: { flexGrow: 1, padding: 24, paddingBottom: 40 },
+  backButton: { alignSelf: 'flex-start', paddingVertical: 12 },
+  backText: { color: '#18181B', fontSize: 15, fontWeight: '600' },
+  banner: { backgroundColor: '#FACC15', borderRadius: 16, padding: 20, marginVertical: 16 },
+  brand: { color: '#18181B', fontSize: 24, fontWeight: '800' },
+  tagline: { color: '#18181B', fontSize: 14, marginTop: 4 },
+  title: { color: '#18181B', fontSize: 28, fontWeight: '700' },
+  subtitle: { color: '#52525B', fontSize: 15, marginTop: 6, marginBottom: 18 },
+  label: { color: '#18181B', fontSize: 14, fontWeight: '600', marginTop: 12, marginBottom: 6 },
+  input: { color: '#18181B', backgroundColor: '#F9FAFB', borderColor: '#D4D4D8', borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  error: { color: '#B91C1C', marginTop: 16, lineHeight: 21 },
+  success: { color: '#166534', backgroundColor: '#F0FDF4', padding: 16, borderRadius: 12, lineHeight: 22, marginTop: 12 },
+  button: { minHeight: 52, borderRadius: 12, backgroundColor: '#FACC15', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
+  buttonText: { color: '#18181B', fontSize: 16, fontWeight: '700' },
+  disabled: { opacity: 0.6 },
+});
+```
+
+### 2.7 Classroom testing
+
+Pull the checkpoint and start Expo. No new dependency is needed for this step.
+
+```bash
+git pull origin main
+npx tsc --noEmit
+npx expo lint
+npx expo start --clear
+```
+
+Tap the profile icon in Home. First test invalid inputs without issuing network requests. Then register with a fresh test email in the development Supabase project. Do not use personal passwords in a live demonstration.
+
+| Test | Expected |
+| --- | --- |
+| Empty form | Required fields error |
+| Invalid email | Email validation error |
+| Password shorter than 8 | Minimum length error |
+| Passwords different | Mismatch error |
+| Valid new signup, confirmation off | Success; session exists |
+| Valid new signup, confirmation on | Verification guidance; no session for new unconfirmed user |
+| Duplicate email | SDK response or neutral message; do not infer account existence |
+| Network/service failure | Friendly error; submit re-enabled |
+| Tap repeatedly while loading | Button disabled |
+| Back to Home | Existing product and cart navigation remains available |
+
+In Supabase Dashboard > Authentication > Users, check the actual new test user's ID and email. Inspect full_name in user metadata; alternatively, as an admin in SQL Editor:
+
+```sql
+SELECT id, email, raw_user_meta_data ->> 'full_name' AS full_name, email_confirmed_at
+FROM auth.users
+ORDER BY created_at DESC
+LIMIT 5;
+```
+
+Check persistence later after login and AuthContext. With confirmation off, a signup can already sign the user in; sign out or use a fresh test app session before testing another account. Do not disable confirmation on a shared production project. If categories/products fail after successful signup, check whether existing SELECT RLS policies allow the authenticated role as well as anon; do not disable RLS to make the demo work.
+
+Runtime, actual Supabase project configuration, lint and typecheck have not been verified in the GitHub editing environment.
+
+### 2.8 Quick viva / discussion
+
+| Question | Expected answer |
+| --- | --- |
+| Why confirm password on the client? | Catch typing mistakes before submitting. |
+| Does secureTextEntry encrypt the password? | No, it masks what is displayed. |
+| Why is data.session sometimes null? | New account may need email confirmation. |
+| Where is full_name stored? | User metadata; not a public profiles row. |
+| Why finally? | Reset loading for success and failure. |
+| Can user metadata authorize admin access? | No, it is user-editable. |
+| Does signup protect routes? | No. AuthContext and guards come later. |
+
+## Next step — Login screen (not implemented yet)
+
+Implement signInWithPassword, form validation, login feedback and a link between the two screens. Extend this same teaching script.
 
 ## References
 
@@ -288,3 +681,6 @@ Build email/password registration with name metadata, validation, loading state,
 - [Expo SDK 58 AsyncStorage](https://docs.expo.dev/versions/v58.0.0/sdk/async-storage/)
 - [Expo SDK 58 reference](https://docs.expo.dev/versions/v58.0.0/)
 - [React Native AppState](https://reactnative.dev/docs/appstate)
+
+- [Supabase signUp reference](https://supabase.com/docs/reference/javascript/auth-signup)
+- [React Native KeyboardAvoidingView](https://reactnative.dev/docs/keyboardavoidingview)
