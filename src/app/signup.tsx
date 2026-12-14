@@ -177,10 +177,10 @@ export default function SignupScreen() {
                 accessibilityLabel="Password"
                 placeholder="At least 8 characters"
                 placeholderTextColor="#71717A"
-                secureTextEntry
+                secureTextEntry={true}
                 autoCapitalize="none"
                 autoCorrect={false}
-                autoComplete="new-password"
+                textContentType="none"
                 value={password}
                 onChangeText={setPassword}
                 editable={!loading}
@@ -192,9 +192,10 @@ export default function SignupScreen() {
                 accessibilityLabel="Confirm password"
                 placeholder="Re-enter your password"
                 placeholderTextColor="#71717A"
-                secureTextEntry
+                secureTextEntry={true}
                 autoCapitalize="none"
                 autoCorrect={false}
+                textContentType="none"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 editable={!loading}

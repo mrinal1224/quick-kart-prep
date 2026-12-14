@@ -534,10 +534,10 @@ export default function SignupScreen() {
                 accessibilityLabel="Password"
                 placeholder="At least 8 characters"
                 placeholderTextColor="#71717A"
-                secureTextEntry
+                secureTextEntry={true}
                 autoCapitalize="none"
                 autoCorrect={false}
-                autoComplete="new-password"
+                textContentType="none"
                 value={password}
                 onChangeText={setPassword}
                 editable={!loading}
@@ -549,9 +549,10 @@ export default function SignupScreen() {
                 accessibilityLabel="Confirm password"
                 placeholder="Re-enter your password"
                 placeholderTextColor="#71717A"
-                secureTextEntry
+                secureTextEntry={true}
                 autoCapitalize="none"
                 autoCorrect={false}
+                textContentType="none"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 editable={!loading}
@@ -644,6 +645,7 @@ Tap the profile icon in Home. First test invalid inputs without issuing network 
 | Duplicate email | SDK response or neutral message; do not infer account existence |
 | Network/service failure | Friendly error; submit re-enabled |
 | Tap repeatedly while loading | Button disabled |
+| Focus and type in both password fields on iOS | Masked input remains editable without a blocking AutoFill overlay |
 | Back to Home | Existing product and cart navigation remains available |
 
 In Supabase Dashboard > Authentication > Users, check the actual new test user's ID and email. Inspect full_name in user metadata; alternatively, as an admin in SQL Editor:
@@ -671,6 +673,66 @@ Runtime, actual Supabase project configuration, lint and typecheck have not been
 | Can user metadata authorize admin access? | No, it is user-editable. |
 | Does signup protect routes? | No. AuthContext and guards come later. |
 
+### 2.9 Troubleshooting — iOS Automatic Strong Password overlay
+
+**Observed during the live demo:** On iPhone 16e Simulator (iOS 26.1), the password and confirm-password fields turned yellow and displayed `Automatic Strong Password cover view text`. Manual typing was blocked. This happened before submitting the form, so it is a native input/AutoFill issue rather than a Supabase authentication response.
+
+#### Explain the cause
+
+React Native TextInput passes credential-related hints to the operating system. The original password field used `autoComplete="new-password"`, which requests a new-password autofill suggestion. iOS can group the two secure inputs and show its strong-password overlay. The observed symptom is consistent with this mechanism; the exact OS-level cause has not been independently reproduced.
+
+For this classroom checkpoint, remove the new-password hint and set `textContentType="none"` on both password inputs. Keep `secureTextEntry` enabled. Do not modify the signup handler, password validation, or Supabase configuration to fix a keyboard issue.
+
+```tsx
+<Text style={styles.label}>Password</Text>
+<TextInput
+  style={styles.input}
+  accessibilityLabel="Password"
+  placeholder="At least 8 characters"
+  placeholderTextColor="#71717A"
+  secureTextEntry={true}
+  autoCapitalize="none"
+  autoCorrect={false}
+  textContentType="none"
+  value={password}
+  onChangeText={setPassword}
+  editable={!loading}
+/>
+
+<Text style={styles.label}>Confirm password</Text>
+<TextInput
+  style={styles.input}
+  accessibilityLabel="Confirm password"
+  placeholder="Re-enter your password"
+  placeholderTextColor="#71717A"
+  secureTextEntry={true}
+  autoCapitalize="none"
+  autoCorrect={false}
+  textContentType="none"
+  value={confirmPassword}
+  onChangeText={setConfirmPassword}
+  editable={!loading}
+/>
+```
+
+| Property | Before | After / reason |
+| --- | --- | --- |
+| autoComplete | new-password on the first field | Removed to avoid explicitly requesting a generated password |
+| textContentType | Unspecified | none on both fields as an iOS AutoFill workaround |
+| secureTextEntry | Enabled | Still enabled to mask the displayed characters |
+
+Do not specify conflicting textContentType and autoComplete hints. This is a targeted development workaround; password-manager support is useful in production and should be restored/tested when native input behavior permits. Masking is not encryption.
+
+#### Test the fix
+
+1. Stop Metro and run `npx expo start --clear`.
+2. Fully close and reopen the simulator app, then navigate to signup.
+3. Type a dummy password manually in both fields. Confirm that characters are masked, both fields accept input, and the unwanted yellow overlay no longer blocks typing.
+4. Try mismatched passwords, then matching passwords with a fresh test email; confirm existing validation and signup still work.
+5. If the overlay persists, temporarily disable AutoFill Passwords and Passkeys in the simulator's iOS Settings > General > AutoFill & Passwords (labels can vary). Restore the setting after the demo.
+
+The complete corrected screen is included in section 2.6 above and in [signup.tsx](../src/app/signup.tsx). The workaround has not been run on the simulator by the remote editor; verify locally before declaring the issue resolved.
+
 ## Next step — Login screen (not implemented yet)
 
 Implement signInWithPassword, form validation, login feedback and a link between the two screens. Extend this same teaching script.
@@ -684,3 +746,5 @@ Implement signInWithPassword, form validation, login feedback and a link between
 
 - [Supabase signUp reference](https://supabase.com/docs/reference/javascript/auth-signup)
 - [React Native KeyboardAvoidingView](https://reactnative.dev/docs/keyboardavoidingview)
+
+- [React Native TextInput — textContentType and autoComplete](https://reactnative.dev/docs/textinput)
