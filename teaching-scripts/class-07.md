@@ -1,6 +1,6 @@
-# Class 7 — Email verification and login (15 December 2026)
+# Class 7 — Email OTP verification (15 December 2026)
 
-## Step 2: OTP verification (historical — superseded by Step 3)
+## Step 2: Complete signup verification
 Checkpoint: the class repository already has the signup form and persistent Supabase client. The prep repo now resumes the OTP implementation from the saved Class 6 preparation branch. The Gmail SMTP failure was diagnosed as SMTP 535 BadCredentials; the instructor disabled custom SMTP and confirmed an OTP arrived using the default service. No dashboard changes are made by this commit.
 
 ### 2.1 Explain the flow
@@ -54,27 +54,3 @@ Remote editor has checked the source and API documentation; native runtime, lint
 Next: login using signInWithPassword, then AuthContext, profile/logout and checkout authorization.
 
 References: [verifyOtp](https://supabase.com/docs/reference/javascript/auth-verifyotp), [resend](https://supabase.com/docs/reference/javascript/auth-resend), [rate limits](https://supabase.com/docs/guides/auth/rate-limits), [Expo URL params](https://docs.expo.dev/router/reference/url-parameters/).
-
-## Step 3 — Switch to confirmation links (active implementation)
-
-The OTP lesson above is historical. The original code is saved in commit a8f223153bb81b520ebf15579909a5b5a3aa6700. Custom Gmail SMTP repeatedly failed with 535, while the default sender delivered a confirmation link. Keep email confirmation enabled; disable custom SMTP and use the default Confirm Signup template (ConfirmationURL, not Token). The remote editor has not changed dashboard settings.
-
-### Dashboard and redirect URL
-1. Open Authentication > Emails > SMTP and disable custom SMTP. Confirm email must stay enabled. Default SMTP is limited to authorized team recipients and a small project-wide rate limit.
-2. Start Expo and open the login screen. Copy the exact Development redirect URL printed at the bottom (no code or token). Add it under Authentication > URL Configuration > Redirect URLs BEFORE signing up. Example only: exp://192.168.1.20:8081/--/auth-callback. Recheck when the development server address changes. For an installed native build, add quickkart://auth-callback if that is the generated URL. Use exact URLs; avoid wildcard exp:// allowlists on shared or production projects.
-3. The existing app.json declares quickkart. Expo Go uses the development server URL instead. A development build is needed for stable custom-scheme support; some email clients may block custom schemes. Browser confirmation followed by manual sign-in is the fallback.
-4. Old links created without the redirect or with the former implicit flow are not a valid PKCE callback test. Use a new permitted signup or a confirmation resend if needed, within quota.
-
-### Code and teaching flow
-- utils/auth-redirect.ts: Linking.createURL creates the environment-specific callback address.
-- utils/supabase.ts: flowType pkce, persistent storage and detectSessionInUrl false. The SDK generates a verifier at initiation. Do not clear app storage between signup and callback.
-- src/app/signup.tsx: pass emailRedirectTo in signUp options and route to verify-email if no session.
-- src/app/verify-email.tsx: check-inbox screen, manual sign-in, resend signup link with cooldown; no OTP input.
-- src/app/auth-callback.tsx: read query code; exchangeCodeForSession(code) verifies against the stored PKCE verifier and returns a session. Never log the code or tokens. A missing/expired/used code or another device may prevent automatic sign-in. Resend may not provide a PKCE code; fallback login remains available. No session is assumed without a successful exchange.
-- src/app/login.tsx: email/password login, handle email_not_confirmed, and provide signup/guest navigation. A successful login is an authenticated session. Authentication state, logout, and route protection remain future lessons.
-- Home profile icon now opens login.
-
-### Device test checklist
-Pull main, run npx expo start --clear, npx tsc --noEmit after typed routes are generated, and npx expo lint. Register a permitted email. Confirm the new email link, and test automatic session or manual login. Wrong password and unconfirmed login must fail. Check Auth Users and logs for confirmed email, and confirm reopening the app preserves the session. Default SMTP quotas still apply. Native runtime, lint and typecheck have not been executed by the remote editor.
-
-References: https://supabase.com/docs/guides/auth/sessions/pkce-flow ; https://supabase.com/docs/guides/auth/redirect-urls ; https://docs.expo.dev/linking/into-your-app/ .

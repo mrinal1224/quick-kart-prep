@@ -16,7 +16,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
-import { getAuthRedirectUrl } from '../../utils/auth-redirect';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -95,7 +94,6 @@ export default function SignupScreen() {
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: getAuthRedirectUrl(),
           data: {
             full_name: fullName,
           },
@@ -243,10 +241,7 @@ export default function SignupScreen() {
                 style={{ alignItems: 'center', padding: 16 }}
                 onPress={openVerification}
               >
-                <Text style={styles.backText}>Already registered? Check your email</Text>
-              </Pressable>
-              <Pressable disabled={loading} style={{ alignItems: 'center', padding: 12 }} onPress={() => router.replace('/login')}>
-                <Text style={styles.backText}>Already verified? Sign in</Text>
+                <Text style={styles.backText}>Already registered? Verify email</Text>
               </Pressable>
             </>
           )}

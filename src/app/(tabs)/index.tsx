@@ -71,12 +71,12 @@ export default function HomeScreen() {
             </RNText>
           </View>
 
-          {/* Temporary sign-in entry point until global auth state is implemented. */}
+          {/* Temporary signup entry point until auth navigation is implemented. */}
           <Pressable
             style={styles.profileIcon}
-            onPress={() => router.push('/login')}
+            onPress={() => router.push('/signup')}
             accessibilityRole="button"
-            accessibilityLabel="Sign in or create an account"
+            accessibilityLabel="Create an account"
           >
             <RNText style={styles.profileEmoji}>
               👤
