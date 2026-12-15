@@ -15,7 +15,7 @@ export const supabase =
           ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
           autoRefreshToken: true,
           persistSession: true,
-          detectSessionInUrl: false,
+          detectSessionInUrl: false, // This we will discuss
         },
       })
     : null;

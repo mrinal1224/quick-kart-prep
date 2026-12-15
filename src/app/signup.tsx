@@ -24,6 +24,8 @@ export default function SignupScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -37,18 +39,18 @@ export default function SignupScreen() {
   };
 
   // Resume a pending signup without entering the password again.
-  const openVerification = () => {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError('Enter your email address to continue verification.');
-      return;
-    }
+//   const openVerification = () => {
+//     const normalizedEmail = email.trim().toLowerCase();
+//     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+//       setError('Enter your email address to continue verification.');
+//       return;
+//     }
 
-    router.replace({
-      pathname: '/verify-email',
-      params: { email: normalizedEmail },
-    });
-  };
+//     router.replace({
+//       pathname: '/verify-email',
+//       params: { email: normalizedEmail },
+//     });
+//   };
 
   const handleSignup = async () => {
     if (loading || success) return;
@@ -95,10 +97,12 @@ export default function SignupScreen() {
         password,
         options: {
           data: {
-            full_name: fullName,
+            full_name: fullName, 
           },
         },
       });
+
+      console.log(data)
 
       if (authError) {
         // Do not render an entire HTML gateway error in the UI.
@@ -118,7 +122,7 @@ export default function SignupScreen() {
         setSuccess('Account created! You are signed in.');
       } else {
         router.replace({
-          pathname: '/verify-email',
+          pathname: '/',
           params: { email: normalizedEmail, sent: '1' },
         });
       }
@@ -239,7 +243,7 @@ export default function SignupScreen() {
                 accessibilityRole="button"
                 disabled={loading}
                 style={{ alignItems: 'center', padding: 16 }}
-                onPress={openVerification}
+                // onPress={openVerification}
               >
                 <Text style={styles.backText}>Already registered? Verify email</Text>
               </Pressable>

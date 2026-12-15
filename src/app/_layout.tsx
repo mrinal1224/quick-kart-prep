@@ -59,14 +59,6 @@ export default function RootLayout() {
             name="(tabs)"
             options={{ headerShown: false }}
           />
-          <Stack.Screen
-            name="signup"
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="verify-email"
-            options={{ headerShown: false }}
-          />
         </Stack>
       </ThemeProvider>
     </CartProvider>
